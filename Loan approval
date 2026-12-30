@@ -1,0 +1,177 @@
+# Step 1: Import Libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.metrics import accuracy_score
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+
+
+# Step 2: Generate Dataset
+np.random.seed(42)
+
+n = 500
+
+data = {
+    'ApplicantIncome': np.random.randint(10000, 100000, n),
+    'CoapplicantIncome': np.random.randint(0, 50000, n),
+    'LoanAmount': np.random.randint(50, 500, n),
+    'Loan_Amount_Term': np.random.choice([120, 180, 240, 360], n),
+    'Credit_History': np.random.choice([0, 1], n, p=[0.25, 0.75]),
+    'Education': np.random.choice(
+        ['Graduate', 'Not Graduate'], n
+    ),
+    'Self_Employed': np.random.choice(
+        ['Yes', 'No'], n
+    )
+}
+
+df = pd.DataFrame(data)
+
+# Generate sample loan status
+score = (
+    (df['Credit_History'] * 3)
+    + (df['ApplicantIncome'] / 30000)
+    + (df['CoapplicantIncome'] / 50000)
+    + (df['Education'] == 'Graduate') * 0.5
+    - (df['LoanAmount'] / 250)
+    - (df['Self_Employed'] == 'Yes') * 0.2
+)
+
+df['Loan_Status'] = np.where(
+    score > 3.5, 'Y', 'N'
+)
+
+# Save Excel Dataset
+df.to_excel('loan_prediction_dataset.xlsx', index=False)
+
+print("Dataset Generated Successfully!")
+print(df.head())
+
+
+# Step 3: Separate Input and Output
+X = df.drop('Loan_Status', axis=1)
+y = df['Loan_Status']
+
+
+# Step 4: Preprocessing
+numeric_features = [
+    'ApplicantIncome',
+    'CoapplicantIncome',
+    'LoanAmount',
+    'Loan_Amount_Term',
+    'Credit_History'
+]
+
+categorical_features = [
+    'Education',
+    'Self_Employed'
+]
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ('num', StandardScaler(), numeric_features),
+        ('cat', OneHotEncoder(handle_unknown='ignore'),
+         categorical_features)
+    ]
+)
+
+
+# Step 5: Split Dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+
+# Step 6: Train Machine Learning Model
+model = Pipeline([
+    ('preprocessor', preprocessor),
+    ('classifier', LogisticRegression(max_iter=1000))
+])
+
+model.fit(X_train, y_train)
+
+print("\nModel Training Completed!")
+
+
+# Step 7: Prediction
+y_pred = model.predict(X_test)
+
+print("\nPredicted Results:")
+print(y_pred[:10])
+
+
+# Step 8: Accuracy
+accuracy = accuracy_score(y_test, y_pred)
+
+print("\nModel Accuracy:", round(accuracy * 100, 2), "%")
+
+
+# Step 9: Classification Report
+print("\nClassification Report:")
+print(classification_report(y_test, y_pred))
+
+
+# Step 10: Confusion Matrix
+cm = confusion_matrix(
+    y_test, y_pred, labels=['N', 'Y']
+)
+
+print("\nConfusion Matrix:")
+print(cm)
+
+
+# Step 11: Visualization
+plt.figure(figsize=(6, 4))
+
+df['Loan_Status'].value_counts().reindex(
+    ['Y', 'N']
+).plot(kind='bar')
+
+plt.title("Loan Approval Distribution")
+plt.xlabel("Loan Status")
+plt.ylabel("Number of Applicants")
+plt.xticks(
+    [0, 1],
+    ['Approved', 'Rejected'],
+    rotation=0
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# Step 12: Predict New Applicant
+new_applicant = pd.DataFrame([{
+    'ApplicantIncome': 50000,
+    'CoapplicantIncome': 20000,
+    'LoanAmount': 150,
+    'Loan_Amount_Term': 360,
+    'Credit_History': 1,
+    'Education': 'Graduate',
+    'Self_Employed': 'No'
+}])
+
+prediction = model.predict(new_applicant)
+
+print("\n----- LOAN APPROVAL RESULT -----")
+
+if prediction[0] == 'Y':
+    print("Loan Status: APPROVED")
+else:
+    print("Loan Status: REJECTED")
+
+print("--------------------------------")
+
+print("\nProject Executed Successfully!")
